@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+    <meta charset="UTF-8">
+    <title>64-bit Binárny Master Ultimate</title>
+    <style>
+        body { font-family: 'Courier New', monospace; background: #050505; color: #00ff41; display: flex; flex-direction: column; align-items: center; padding: 20px; margin: 0; min-height: 100vh; }
+        .container { display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 500px; }
+        .grid { display: grid; grid-template-columns: repeat(8, 45px); gap: 5px; padding: 15px; background: #111; border: 3px solid #333; border-radius: 10px; margin: 15px 0; }
+        .bit { width: 45px; height: 45px; display: flex; align-items: center; justify-content: center; border-radius: 4px; font-size: 1.1rem; border: 1px solid #1a1a1a; transition: 0.1s; }
+        .bit-1 { background: #00ff41; color: #000; font-weight: bold; box-shadow: 0 0 10px #00ff41; }
+        .bit-0 { color: #222; background: #080808; }
+        .panel { background: #111; padding: 15px; border-radius: 10px; border: 1px solid #222; width: 100%; margin-bottom: 10px; box-sizing: border-box; }
+        input[type="text"] { background: #000; border: 1px solid #444; color: #00ff41; padding: 10px; font-size: 1rem; text-align: center; width: 100%; font-family: inherit; box-sizing: border-box; margin-bottom: 5px; }
+        input[type="range"] { width: 100%; cursor: pointer; accent-color: #00ff41; margin: 10px 0; }
+        .label { font-size: 0.7rem; color: #888; text-transform: uppercase; margin-top: 5px; display: block; }
+        .calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+        button { background: #222; color: #00ff41; border: 1px solid #00ff41; padding: 8px; cursor: pointer; font-weight: bold; border-radius: 5px; font-size: 0.75rem; }
+        button:hover { background: #00ff41; color: #000; }
+        #decVal { font-size: 0.75rem; color: #008f11; text-align: center; margin-top: 5px; word-break: break-all; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="panel">
+        <label class="label">Vstup HEX:</label>
+        <input type="text" id="hexInput" value="0x3C66C3C3C3C3663C" spellcheck="false">
+        <div id="decVal">DEC: 0</div>
+    </div>
+
+    <div class="grid" id="grid"></div>
+
+    <div class="panel">
+        <label class="label">Hrubé ladenie (Celý rozsah):</label>
+        <input type="range" id="coarseSlider" min="0" max="1000" value="0">
+        
+        <label class="label">Jemné ladenie (+10 000 od aktuálnej polohy):</label>
+        <input type="range" id="fineSlider" min="0" max="10000" value="0">
+    </div>
+
+    <div class="panel">
+        <label class="label">Bitová kalkulačka & Operácie:</label>
+        <input type="text" id="operandInput" placeholder="Operand HEX (napr. 0xFF)" spellcheck="false">
+        <div class="calc-grid">
+            <button onclick="doLogic('AND')">AND</button>
+            <button onclick="doLogic('OR')">OR</button>
+            <button onclick="doLogic('XOR')">XOR</button>
+            <button onclick="doLogic('NOT')">NOT</button>
+            <button onclick="doShift('L')"><<</button>
+            <button onclick="doShift('R')">>></button>
+            <button onclick="changeBy(1n)">+1</button>
+            <button onclick="changeBy(-1n)">-1</button>
+        </div>
+        <button onclick="resetNum()" style="width: 100%; margin-top: 10px; border-color: #f00; color: #f00;">RESET VŠETKÉHO</button>
+    </div>
+</div>
+
+<script>
+    const MAX_64BIT = (1n << 64n) - 1n;
+    let currentNum = 0x3C66C3C3C3C3663Cn;
+    let baseForFine = currentNum;
+
+    const hexInput = document.getElementById('hexInput');
+    const opInput = document.getElementById('operandInput');
+    const decDisp = document.getElementById('decVal');
+    const grid = document.getElementById('grid');
+    const coarse = document.getElementById('coarseSlider');
+    const fine = document.getElementById('fineSlider');
+
+    function updateDisplay(source) {
+        currentNum = BigInt.asUintN(64, currentNum);
+
+        let binStr = currentNum.toString(2).padStart(64, '0');
+        let html = '';
+        for (let bit of binStr) {
+            html += `<div class="bit ${bit === '1' ? 'bit-1' : 'bit-0'}">${bit}</div>`;
+        }
+        grid.innerHTML = html;
+
+        if (source !== 'input') hexInput.value = '0x' + currentNum.toString(16).toUpperCase();
+        decDisp.innerText = "DEC: " + currentNum.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+        
+        if (source !== 'slider') {
+            coarse.value = Number((currentNum * 1000n) / MAX_64BIT);
+            fine.value = 0;
+            baseForFine = currentNum;
+        }
+    }
+
+    hexInput.oninput = () => {
+        try {
+            let val = hexInput.value.trim();
+            if (!val.startsWith('0x')) val = '0x' + val;
+            currentNum = BigInt(val);
+            updateDisplay('input');
+        } catch (e) {}
+    };
+
+    coarse.oninput = () => {
+        currentNum = (MAX_64BIT * BigInt(coarse.value)) / 1000n;
+        baseForFine = currentNum;
+        fine.value = 0;
+        updateDisplay('slider');
+    };
+
+    fine.oninput = () => {
+        currentNum = baseForFine + BigInt(fine.value);
+        updateDisplay('slider');
+    };
+
+    function getOperand() {
+        try {
+            let val = opInput.value.trim() || '0';
+            if (!val.startsWith('0x')) val = '0x' + val;
+            return BigInt(val);
+        } catch (e) { return 0n; }
+    }
+
+    function doLogic(op) {
+        let oper = getOperand();
+        if (op === 'AND') currentNum &= oper;
+        if (op === 'OR')  currentNum |= oper;
+        if (op === 'XOR') currentNum ^= oper;
+        if (op === 'NOT') currentNum = ~currentNum;
+        updateDisplay();
+    }
+
+    function doShift(dir) {
+        if (dir === 'L') currentNum <<= 1n;
+        if (dir === 'R') currentNum >>= 1n;
+        updateDisplay();
+    }
+
+    function changeBy(val) { currentNum += val; updateDisplay(); }
+    function resetNum() { currentNum = 0n; updateDisplay(); }
+
+    updateDisplay();
+</script>
+</body>
+</html>
